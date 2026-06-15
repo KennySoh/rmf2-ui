@@ -1,0 +1,423 @@
+### drive.http — Drive robots around the 3-D map
+###
+### The map viewer polls GET /api/robots every 1 second.
+### Send any request below and the robot moves within ~1 s.
+###
+### COORDINATE SYSTEM  (coordinateSystem: "navigation")
+###   Taken from public/navigation-path.json — these are the real scene coords.
+###   nav(x, y, z)  →  world(x, -z, y)   (viewer rotates GLB +90° around X)
+###   y = 0.5  is the floor height in this scene (constant for all waypoints).
+###   x and z are the two horizontal axes on the floor:
+###     x: -10  (left/west wall)  →  +4  (right/east end)
+###     z:  -2  (south alcove)    →  +4  (north end)
+###
+###   Real waypoints from navigation-path.json:
+###     Start  (-10,  0.5,  0)
+###     WP 1   (-1.8, 0.5,  0)
+###     WP 2   (-1.8, 0.5, -2)
+###     WP 3   (-0.7, 0.5, -2)
+###     WP 4   (-0.7, 0.5,  0)
+###     WP 5   ( 4,   0.5,  0)
+###     Goal   ( 4,   0.5,  4)
+###
+###   To find the actual bounds of YOUR map: open the map page in the browser,
+###   toggle "Show Grid Axes" in the scene control panel — the debug overlay
+###   shows live min/max/floorZ computed from the loaded GLB.
+###
+### HOW MOTION WORKS
+###   position  — where the robot spawns / teleports to
+###   path      — ordered waypoints the viewer animates through automatically
+###   target    — single destination (used when path is absent)
+###   speed     — units per animation frame (default 1.0)
+###   loop      — true = restart path from the beginning when done
+###
+### DeviceTable on the Simulation page reads from NGSI-LD (:9999).
+### Each section below includes a matching PATCH to keep both in sync.
+
+@api    = http://localhost:8008
+@ngsi   = http://localhost:9999/ngsi-ld
+
+# ---------------------------------------------------------------------------
+# 0. INSPECT — see current robot state
+# ---------------------------------------------------------------------------
+
+### Get all robot configs
+GET {{api}}/api/robots
+Accept: application/json
+
+###
+
+### Get NGSI-LD entities (Simulation DeviceTable)
+GET {{ngsi}}/v1/entities
+Accept: application/json
+
+
+# ---------------------------------------------------------------------------
+# 1. TELEPORT — jump robot to an exact position (no animation)
+# ---------------------------------------------------------------------------
+
+### Teleport mir-001 to Start waypoint
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "position": { "x": -10, "y": 0.5, "z": 0 },
+  "path": [],
+  "target": null,
+  "coordinateSystem": "navigation"
+}
+
+###
+
+### Teleport mir-001 to mid-map (WP 4)
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "position": { "x": -0.7, "y": 0.5, "z": 0 },
+  "path": [],
+  "target": null,
+  "coordinateSystem": "navigation"
+}
+
+###
+
+### Teleport amr-001 to Goal
+PUT {{api}}/api/robots/amr-001
+Content-Type: application/json
+
+{
+  "position": { "x": 4, "y": 0.5, "z": 4 },
+  "path": [],
+  "target": null,
+  "coordinateSystem": "navigation"
+}
+
+
+# ---------------------------------------------------------------------------
+# 2. SINGLE TARGET — robot drives to one destination then stops
+# ---------------------------------------------------------------------------
+
+### Send mir-001 from Start to Goal
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "position": { "x": -10, "y": 0.5, "z": 0 },
+  "target":   { "x": 4,   "y": 0.5, "z": 4 },
+  "path": [],
+  "speed": 1.5,
+  "coordinateSystem": "navigation"
+}
+
+###
+
+### Sync DeviceTable — update mir-001 status in NGSI-LD
+PATCH {{ngsi}}/v1/entities/urn:ngsi-ld:StateMessage:mir-001/attrs
+Content-Type: application/json
+
+{
+  "status": { "type": "Property", "value": "Moving" },
+  "pose":   { "type": "Property", "value": { "point2D": { "x": -10, "y": 0 } } }
+}
+
+
+# ---------------------------------------------------------------------------
+# 3. STRAIGHT LINE — A → B
+# ---------------------------------------------------------------------------
+
+### mir-001: drive along the X axis (Start → WP 5, skipping the alcove detour)
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "position": { "x": -10, "y": 0.5, "z": 0 },
+  "path": [
+    { "id": 0, "label": "Start", "x": -10, "y": 0.5, "z": 0 },
+    { "id": 1, "label": "WP 5",  "x":   4, "y": 0.5, "z": 0 }
+  ],
+  "loop": false,
+  "speed": 2.0,
+  "coordinateSystem": "navigation"
+}
+
+###
+
+### amr-001: drive along the Z axis (WP 5 → Goal)
+PUT {{api}}/api/robots/amr-001
+Content-Type: application/json
+
+{
+  "position": { "x": 4, "y": 0.5, "z": 0 },
+  "path": [
+    { "id": 0, "label": "WP 5", "x": 4, "y": 0.5, "z": 0 },
+    { "id": 1, "label": "Goal", "x": 4, "y": 0.5, "z": 4 }
+  ],
+  "loop": false,
+  "speed": 1.0,
+  "coordinateSystem": "navigation"
+}
+
+
+# ---------------------------------------------------------------------------
+# 4. LOOPING CIRCUITS
+# ---------------------------------------------------------------------------
+
+### mir-001: full navigation-path.json loop (the real scene path)
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "position": { "x": -10, "y": 0.5, "z": 0 },
+  "path": [
+    { "id": 0, "label": "Start", "x": -10,  "y": 0.5, "z":  0 },
+    { "id": 1, "label": "WP 1",  "x":  -1.8, "y": 0.5, "z":  0 },
+    { "id": 2, "label": "WP 2",  "x":  -1.8, "y": 0.5, "z": -2 },
+    { "id": 3, "label": "WP 3",  "x":  -0.7, "y": 0.5, "z": -2 },
+    { "id": 4, "label": "WP 4",  "x":  -0.7, "y": 0.5, "z":  0 },
+    { "id": 5, "label": "WP 5",  "x":   4,   "y": 0.5, "z":  0 },
+    { "id": 6, "label": "Goal",  "x":   4,   "y": 0.5, "z":  4 }
+  ],
+  "loop": true,
+  "speed": 1.5,
+  "coordinateSystem": "navigation"
+}
+
+###
+
+### amr-001: reverse loop (Goal → Start and back)
+PUT {{api}}/api/robots/amr-001
+Content-Type: application/json
+
+{
+  "position": { "x": 4, "y": 0.5, "z": 4 },
+  "path": [
+    { "id": 0, "label": "Goal",  "x":   4,   "y": 0.5, "z":  4 },
+    { "id": 1, "label": "WP 5",  "x":   4,   "y": 0.5, "z":  0 },
+    { "id": 2, "label": "WP 4",  "x":  -0.7, "y": 0.5, "z":  0 },
+    { "id": 3, "label": "WP 3",  "x":  -0.7, "y": 0.5, "z": -2 },
+    { "id": 4, "label": "WP 2",  "x":  -1.8, "y": 0.5, "z": -2 },
+    { "id": 5, "label": "WP 1",  "x":  -1.8, "y": 0.5, "z":  0 },
+    { "id": 6, "label": "Start", "x": -10,   "y": 0.5, "z":  0 }
+  ],
+  "loop": true,
+  "speed": 1.2,
+  "coordinateSystem": "navigation"
+}
+
+###
+
+### Both robots passing each other in opposite directions (run both)
+# mir-001 goes forward on the real path (request above)
+# amr-001 goes backward (request above) — send them together
+
+
+# ---------------------------------------------------------------------------
+# 5. ALCOVE DETOUR — exercises the Z-axis branch in the real path
+# ---------------------------------------------------------------------------
+
+### mir-001: just the alcove section (WP 1 → WP 2 → WP 3 → WP 4 loop)
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "position": { "x": -1.8, "y": 0.5, "z": 0 },
+  "path": [
+    { "id": 0, "label": "WP 1", "x": -1.8, "y": 0.5, "z":  0 },
+    { "id": 1, "label": "WP 2", "x": -1.8, "y": 0.5, "z": -2 },
+    { "id": 2, "label": "WP 3", "x": -0.7, "y": 0.5, "z": -2 },
+    { "id": 3, "label": "WP 4", "x": -0.7, "y": 0.5, "z":  0 }
+  ],
+  "loop": true,
+  "speed": 0.8,
+  "coordinateSystem": "navigation"
+}
+
+###
+
+### amr-001: shuttle between Start and WP 5 (the long straight)
+PUT {{api}}/api/robots/amr-001
+Content-Type: application/json
+
+{
+  "position": { "x": -10, "y": 0.5, "z": 0 },
+  "path": [
+    { "id": 0, "label": "Start", "x": -10, "y": 0.5, "z": 0 },
+    { "id": 1, "label": "WP 5",  "x":   4, "y": 0.5, "z": 0 },
+    { "id": 2, "label": "Start", "x": -10, "y": 0.5, "z": 0 }
+  ],
+  "loop": true,
+  "speed": 2.0,
+  "coordinateSystem": "navigation"
+}
+
+
+# ---------------------------------------------------------------------------
+# 6. SPEED CONTROL
+# ---------------------------------------------------------------------------
+
+### Slow crawl
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "position": { "x": -10, "y": 0.5, "z": 0 },
+  "path": [
+    { "id": 0, "label": "Start", "x": -10, "y": 0.5, "z": 0 },
+    { "id": 1, "label": "WP 5",  "x":   4, "y": 0.5, "z": 0 }
+  ],
+  "loop": false,
+  "speed": 0.2,
+  "coordinateSystem": "navigation"
+}
+
+###
+
+### Full speed
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "position": { "x": -10, "y": 0.5, "z": 0 },
+  "path": [
+    { "id": 0, "label": "Start", "x": -10, "y": 0.5, "z": 0 },
+    { "id": 1, "label": "WP 5",  "x":   4, "y": 0.5, "z": 0 }
+  ],
+  "loop": false,
+  "speed": 5.0,
+  "coordinateSystem": "navigation"
+}
+
+
+# ---------------------------------------------------------------------------
+# 7. ENABLE / DISABLE ROBOT
+# ---------------------------------------------------------------------------
+
+### Disable mir-001 (robot stops and greys out in the status panel)
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "enabled": false
+}
+
+###
+
+### Re-enable mir-001
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "enabled": true,
+  "position": { "x": -10, "y": 0.5, "z": 0 }
+}
+
+
+# ---------------------------------------------------------------------------
+# 8. NGSI-LD SYNC — keep Simulation DeviceTable in step with the map
+###  Run these alongside route updates to reflect position in both views.
+# ---------------------------------------------------------------------------
+
+### Mark mir-001 as moving from Start
+PATCH {{ngsi}}/v1/entities/urn:ngsi-ld:StateMessage:mir-001/attrs
+Content-Type: application/json
+
+{
+  "status": { "type": "Property", "value": "Executing" },
+  "pose":   { "type": "Property", "value": { "point2D": { "x": -10, "y": 0 } } }
+}
+
+###
+
+### Mark mir-001 as arrived at Goal
+PATCH {{ngsi}}/v1/entities/urn:ngsi-ld:StateMessage:mir-001/attrs
+Content-Type: application/json
+
+{
+  "status": { "type": "Property", "value": "Ready" },
+  "pose":   { "type": "Property", "value": { "point2D": { "x": 4, "y": 4 } } }
+}
+
+###
+
+### Mark amr-001 as idle at Start
+PATCH {{ngsi}}/v1/entities/urn:ngsi-ld:StateMessage2:amr-001/attrs
+Content-Type: application/json
+
+{
+  "status": { "type": "Property", "value": "Idle" },
+  "pose":   { "type": "Property", "value": { "point2D": { "x": -10, "y": 0 } } }
+}
+
+
+# ---------------------------------------------------------------------------
+# 9. RESET — return everything to the default mock state
+# ---------------------------------------------------------------------------
+
+### Reset mir-001
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "id": "mir-001",
+  "name": "MIR 001",
+  "color": "#00A3FF",
+  "enabled": true,
+  "loop": true,
+  "speed": 1.0,
+  "coordinateSystem": "navigation",
+  "startWaypointIndex": 0,
+  "path": [
+    { "id": 0, "label": "Start", "x": -10,  "y": 0.5, "z":  0 },
+    { "id": 1, "label": "WP 1",  "x":  -1.8, "y": 0.5, "z":  0 },
+    { "id": 2, "label": "WP 2",  "x":  -1.8, "y": 0.5, "z": -2 },
+    { "id": 3, "label": "WP 3",  "x":  -0.7, "y": 0.5, "z": -2 },
+    { "id": 4, "label": "WP 4",  "x":  -0.7, "y": 0.5, "z":  0 },
+    { "id": 5, "label": "WP 5",  "x":   4,   "y": 0.5, "z":  0 },
+    { "id": 6, "label": "Goal",  "x":   4,   "y": 0.5, "z":  4 }
+  ]
+}
+
+###
+
+### Reset amr-001
+PUT {{api}}/api/robots/amr-001
+Content-Type: application/json
+
+{
+  "id": "amr-001",
+  "name": "AMR 001",
+  "color": "#FF6B00",
+  "enabled": true,
+  "loop": false,
+  "speed": 0.8,
+  "coordinateSystem": "navigation",
+  "startWaypointIndex": 0,
+  "position": { "x": -10, "y": 0.5, "z": 0 },
+  "path": [
+    { "id": 0, "label": "Start", "x": -10, "y": 0.5, "z": 0 },
+    { "id": 1, "label": "Goal",  "x":   4, "y": 0.5, "z": 4 }
+  ]
+}
+
+###
+
+### Reset NGSI-LD mir-001
+PATCH {{ngsi}}/v1/entities/urn:ngsi-ld:StateMessage:mir-001/attrs
+Content-Type: application/json
+
+{
+  "status": { "type": "Property", "value": "Ready" },
+  "pose":   { "type": "Property", "value": { "point2D": { "x": -10, "y": 0 } } }
+}
+
+###
+
+### Reset NGSI-LD amr-001
+PATCH {{ngsi}}/v1/entities/urn:ngsi-ld:StateMessage2:amr-001/attrs
+Content-Type: application/json
+
+{
+  "status": { "type": "Property", "value": "Idle" },
+  "pose":   { "type": "Property", "value": { "point2D": { "x": -10, "y": 0 } } }
+}

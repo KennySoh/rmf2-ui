@@ -133,6 +133,8 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
+apps/dashboard/.vite
+
 # pnpm
 .pnpm-store
 
@@ -143,3 +145,5 @@ apartment_floor_plan
 # IDE / agent
 .agents
 .agent*
+
+

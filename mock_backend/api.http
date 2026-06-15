@@ -1,0 +1,310 @@
+### rmf2-ui mock backend — REST client docs
+### Use with VS Code REST Client, JetBrains HTTP Client, or httpie
+###
+### Services:
+###   Launcher      http://localhost:8083
+###   Broker Status http://localhost:8000
+###   NGSI-LD       http://localhost:9999
+###   RTS           http://localhost:8089
+###   API           http://localhost:8008
+
+@launcher = http://localhost:8083
+@broker   = http://localhost:8000
+@ngsi     = http://localhost:9999/ngsi-ld
+@rts      = http://localhost:8089
+@api      = http://localhost:8008
+
+
+# ===========================================================================
+# LAUNCHER  :8083
+# ===========================================================================
+
+### Start simulation
+POST {{launcher}}/start_sim
+Accept: */*
+
+###
+
+### Stop simulation
+POST {{launcher}}/stop_sim
+Accept: */*
+
+###
+
+### Start IOCS (network)
+POST {{launcher}}/start_iocs
+Accept: */*
+
+###
+
+### Stop IOCS (network)
+POST {{launcher}}/stop_iocs
+Accept: */*
+
+###
+
+### Onboard devices
+POST {{launcher}}/device_onboard
+Accept: */*
+
+###
+
+### Offboard devices
+POST {{launcher}}/device_offboard
+Accept: */*
+
+###
+
+### Onboard services
+POST {{launcher}}/service_onboard
+Accept: */*
+
+###
+
+### Offboard services
+POST {{launcher}}/service_offboard
+Accept: */*
+
+###
+
+### Initialize system
+POST {{launcher}}/init_system
+Accept: */*
+
+###
+
+### Send task (via Launcher)
+POST {{launcher}}/send_task
+Accept: */*
+
+
+# ===========================================================================
+# BROKER STATUS  :8000
+# ===========================================================================
+
+### Get all service statuses (polled every 5 s by the Network page)
+### Returns { proxy, mongodb, redis, rabbitmq, postgres, it_connector,
+###           swagger, event_mgr, rmf_proxy, rmf_logger,
+###           "test-logger-database" } each with { status: bool }
+GET {{broker}}/status
+Accept: application/json
+
+
+# ===========================================================================
+# NGSI-LD BROKER  :9999
+# ===========================================================================
+
+### Get all entities
+GET {{ngsi}}/v1/entities
+Accept: application/json
+
+###
+
+### Get MIR robot states  (used by Simulation page — Total MIR count + DeviceTable)
+GET {{ngsi}}/v1/entities?type=StateMessage
+Accept: application/json
+
+###
+
+### Get Large AMR states  (used by Simulation page — Total Large AMR + DeviceTable)
+GET {{ngsi}}/v1/entities?type=StateMessage2
+Accept: application/json
+
+###
+
+### Update robot pose / status for testing
+### Replace the entity id and fields as needed
+PATCH {{ngsi}}/v1/entities/urn:ngsi-ld:StateMessage:mir-001/attrs
+Content-Type: application/json
+
+{
+  "status": { "type": "Property", "value": "Executing" },
+  "pose":   { "type": "Property", "value": { "point2D": { "x": 3.1, "y": 2.7 } } }
+}
+
+
+# ===========================================================================
+# RTS  :8089
+# ===========================================================================
+
+### Health check (polled every 5 s by the Network page)
+### Returns { status: "ok", time_ns: <nanosecond epoch> }
+GET {{rts}}/status
+Accept: application/json
+
+###
+
+### Read schedule  (used by Schedule page via RTS client)
+GET {{rts}}/schedule
+Accept: application/json
+
+###
+
+### Read schedule with filters
+GET {{rts}}/schedule?start_time=2025-01-01T00:00:00Z&end_time=2025-12-31T23:59:59Z&offset=0&limit=50
+Accept: application/json
+
+###
+
+### Create a task
+POST {{rts}}/tasks
+Content-Type: application/json
+
+{
+  "type": "transport",
+  "description": "Move pallet from A to B",
+  "resource_id": "amr-001",
+  "start_time": "2025-06-12T08:00:00Z",
+  "deadline": "2025-06-12T09:00:00Z",
+  "task_details": { "from": "WP-A", "to": "WP-B" }
+}
+
+###
+
+### Get a task by UUID (replace <uuid>)
+# @name getTask
+GET {{rts}}/tasks/{{task_uuid}}
+Accept: application/json
+
+###
+
+### Update a task
+PUT {{rts}}/tasks/{{task_uuid}}
+Content-Type: application/json
+
+{
+  "status": "in_progress",
+  "actual_start_time": "2025-06-12T08:05:00Z"
+}
+
+###
+
+### Delete a task
+DELETE {{rts}}/tasks/{{task_uuid}}
+
+###
+
+### Optimize schedule  (used by Schedule page)
+POST {{rts}}/schedule/optimize?optimization_duration=86400
+Accept: application/json
+
+###
+
+### Edit schedule
+POST {{rts}}/schedule/edit
+Content-Type: application/json
+
+{
+  "task_id": "{{task_uuid}}",
+  "start_time": "2025-06-12T10:00:00Z"
+}
+
+###
+
+### Batch edit schedule
+POST {{rts}}/schedule/edit/batch
+Content-Type: application/json
+
+{
+  "edits": [
+    { "task_id": "{{task_uuid}}", "status": "cancelled" }
+  ]
+}
+
+###
+
+### Send task (via RTS — called alongside Launcher send_task by Schedule page)
+POST {{rts}}/send_task
+Accept: */*
+
+###
+
+### List processes
+GET {{rts}}/processes
+Accept: application/json
+
+###
+
+### Create a process
+POST {{rts}}/processes
+Content-Type: application/json
+
+{
+  "name": "Warehouse Cycle",
+  "description": "Full A-to-B-to-A transport loop"
+}
+
+###
+
+### Get process  (replace <uuid>)
+GET {{rts}}/processes/{{process_uuid}}
+Accept: application/json
+
+###
+
+### Attach a node to a process
+POST {{rts}}/processes/{{process_uuid}}/attach-node
+Content-Type: application/json
+
+{
+  "node_id": "{{task_uuid}}"
+}
+
+###
+
+### Detach a node from a process
+POST {{rts}}/processes/{{process_uuid}}/detach-node
+Content-Type: application/json
+
+{
+  "node_id": "{{task_uuid}}"
+}
+
+###
+
+### Add process dependency
+POST {{rts}}/processes/add-dependency
+Content-Type: application/json
+
+{
+  "from_process_id": "{{process_uuid}}",
+  "to_process_id": "{{process_uuid}}"
+}
+
+###
+
+### List events
+GET {{rts}}/events
+Accept: application/json
+
+###
+
+### Create an event
+POST {{rts}}/events
+Content-Type: application/json
+
+{
+  "type": "task_completed",
+  "task_id": "{{task_uuid}}"
+}
+
+
+# ===========================================================================
+# API  :8008
+# ===========================================================================
+
+### Get robot configs for 3-D map viewer
+### Shape: { robots: [ { id, name, color, enabled, loop, speed,
+###          coordinateSystem, startWaypointIndex, position, path } ] }
+GET {{api}}/api/robots
+Accept: application/json
+
+###
+
+### Update a robot's live position / config  (replace <robot_id>)
+PUT {{api}}/api/robots/mir-001
+Content-Type: application/json
+
+{
+  "position": { "x": 1.5, "y": 3.2, "z": 0.0 }
+}

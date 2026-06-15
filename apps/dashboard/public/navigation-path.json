@@ -1,11 +1,11 @@
 {
+  "comment": "Navigation coordinates for MIR-001 rectangular loop. coordinateSystem='navigation': nav(x,y,z)→world(x,-z,y). Factory floor: world X≈-17..9, Y≈15..49, Z≈0. nav.z is negative to reach positive world-Y.",
   "path": [
-    { "id": 0, "x": -10, "y": 0.5, "z": 0, "label": "Start" },
-    { "id": 1, "x": -1.8, "y": 0.5, "z": 0, "label": "WP 1" },
-    { "id": 2, "x": -1.8, "y": 0.5, "z": -2, "label": "WP 2" },
-    { "id": 3, "x": -0.7, "y": 0.5, "z": -2, "label": "WP 3" },
-    { "id": 4, "x": -0.7, "y": 0.5, "z": 0, "label": "WP 4" },
-    { "id": 5, "x": 4, "y": 0.5, "z": 0, "label": "WP 5" },
-    { "id": 6, "x": 4, "y": 0.5, "z": 4, "label": "Goal" }
+    { "id": 0, "x": -8.0, "y": 0.0, "z": -18.0, "label": "Start" },
+    { "id": 1, "x":  5.0, "y": 0.0, "z": -18.0, "label": "WP 1"  },
+    { "id": 2, "x":  5.0, "y": 0.0, "z": -32.0, "label": "WP 2"  },
+    { "id": 3, "x":  5.0, "y": 0.0, "z": -45.0, "label": "WP 3"  },
+    { "id": 4, "x": -8.0, "y": 0.0, "z": -45.0, "label": "WP 4"  },
+    { "id": 5, "x": -8.0, "y": 0.0, "z": -32.0, "label": "WP 5"  }
   ]
 }

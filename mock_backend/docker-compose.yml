@@ -1,0 +1,44 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - '1884:1883' # MQTT TCP  (host port 1883 already taken by system mosquitto)
+      - '9001:9001' # MQTT WS   (browser client)
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    restart: unless-stopped
+
+  launcher:
+    build: .
+    command: uvicorn main:launcher_app --host 0.0.0.0 --port 8083
+    ports:
+      - '8083:8083'
+
+  broker-status:
+    build: .
+    command: uvicorn main:broker_status_app --host 0.0.0.0 --port 8000
+    ports:
+      - '8000:8000'
+
+  ngsi:
+    build: .
+    command: uvicorn main:ngsi_app --host 0.0.0.0 --port 9999
+    ports:
+      - '9999:9999'
+
+  rts:
+    build: .
+    command: uvicorn main:rts_app --host 0.0.0.0 --port 8089
+    ports:
+      - '8089:8089'
+
+  api:
+    build: .
+    command: uvicorn main:api_app --host 0.0.0.0 --port 8008
+    ports:
+      - '8008:8008'
+    environment:
+      - MQTT_HOST=mosquitto
+    depends_on:
+      - mosquitto
+    restart: unless-stopped

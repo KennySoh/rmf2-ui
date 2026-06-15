@@ -1,0 +1,34 @@
+{
+  "metaInformation": {
+    "layoutName": "Factory Floor Layout",
+    "layoutDescription": "Navigation paths for MIR-001 (outer rectangle) and AMR-001 (inner cross-path). Coordinates in world space: nav(x,y,z) -> world(x, -z).",
+    "creator": "rmf2-ui",
+    "exportTimestamp": "2026-06-15T00:00:00.000Z",
+    "layoutVersion": "1.0"
+  },
+  "nodes": [
+    { "nodeId": "mir-0", "nodeDescription": "MIR Start", "nodePosition": { "x": -8.0, "y": 18.0 } },
+    { "nodeId": "mir-1", "nodeDescription": "MIR WP 1",  "nodePosition": { "x":  5.0, "y": 18.0 } },
+    { "nodeId": "mir-2", "nodeDescription": "MIR WP 2",  "nodePosition": { "x":  5.0, "y": 32.0 } },
+    { "nodeId": "mir-3", "nodeDescription": "MIR WP 3",  "nodePosition": { "x":  5.0, "y": 45.0 } },
+    { "nodeId": "mir-4", "nodeDescription": "MIR WP 4",  "nodePosition": { "x": -8.0, "y": 45.0 } },
+    { "nodeId": "mir-5", "nodeDescription": "MIR WP 5",  "nodePosition": { "x": -8.0, "y": 32.0 } },
+    { "nodeId": "amr-0", "nodeDescription": "AMR Start", "nodePosition": { "x": -3.0, "y": 22.0 } },
+    { "nodeId": "amr-1", "nodeDescription": "AMR WP 1",  "nodePosition": { "x":  2.0, "y": 22.0 } },
+    { "nodeId": "amr-2", "nodeDescription": "AMR WP 2",  "nodePosition": { "x":  2.0, "y": 40.0 } },
+    { "nodeId": "amr-3", "nodeDescription": "AMR Goal",  "nodePosition": { "x": -3.0, "y": 40.0 } }
+  ],
+  "edges": [
+    { "edgeId": "mir-e-0", "startNodeId": "mir-0", "endNodeId": "mir-1" },
+    { "edgeId": "mir-e-1", "startNodeId": "mir-1", "endNodeId": "mir-2" },
+    { "edgeId": "mir-e-2", "startNodeId": "mir-2", "endNodeId": "mir-3" },
+    { "edgeId": "mir-e-3", "startNodeId": "mir-3", "endNodeId": "mir-4" },
+    { "edgeId": "mir-e-4", "startNodeId": "mir-4", "endNodeId": "mir-5" },
+    { "edgeId": "mir-e-5", "startNodeId": "mir-5", "endNodeId": "mir-0" },
+    { "edgeId": "amr-e-0", "startNodeId": "amr-0", "endNodeId": "amr-1" },
+    { "edgeId": "amr-e-1", "startNodeId": "amr-1", "endNodeId": "amr-2" },
+    { "edgeId": "amr-e-2", "startNodeId": "amr-2", "endNodeId": "amr-3" },
+    { "edgeId": "amr-e-3", "startNodeId": "amr-3", "endNodeId": "amr-0" }
+  ],
+  "stations": []
+}
